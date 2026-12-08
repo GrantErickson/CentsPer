@@ -1,8 +1,8 @@
 export class Reliability {
   constructor(
     public make: string,
-    public rating: number,
-    public perYearCost: number
+    public rating: number | undefined,
+    public perYearCost: number | undefined
   ) {}
 }
 
