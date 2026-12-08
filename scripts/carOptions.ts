@@ -4,6 +4,9 @@ import { ReliabilityResult, Reliability } from "./reliability";
 import { Format } from "./format";
 import { reactive } from "vue";
 
+const firstModelYear = 1992;
+const lastModelYear = 2027;
+
 export class CarOptions {
   private static carData: Map<number, string[][]> = new Map();
   private static reliabilityData: Reliability[] = [];
@@ -48,12 +51,12 @@ export class CarOptions {
     );
   }
 
-  public readonly years: number[] = [
-    // years 1992-2025
-    1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2003,
-    2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015,
-    2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025,
-  ].sort((a, b) => b - a);
+  // Model years with a file in public/cars, newest first.
+  // tools/update-vehicle-data.mjs reminds you to raise lastModelYear when it adds a year.
+  public readonly years: number[] = Array.from(
+    { length: lastModelYear - firstModelYear + 1 },
+    (_, i) => lastModelYear - i
+  );
 
   public readonly colors: string[] = [
     "",
@@ -86,8 +89,15 @@ export class CarOptions {
     const csv = await response.text();
     var data = parse(csv);
     data.splice(0, 1); // remove the header row
+    // A blank value means Consumer Reports did not publish one for that make.
+    const optionalNumber = (value: string) =>
+      value?.trim() ? Number(value) : undefined;
     for (let row of data) {
-      var reliability = new Reliability(row[0], Number(row[1]), Number(row[2]));
+      var reliability = new Reliability(
+        row[0],
+        optionalNumber(row[1]),
+        optionalNumber(row[2])
+      );
       CarOptions.reliabilityData.push(reliability);
     }
     this.isLoading = false;
@@ -99,10 +109,11 @@ export class CarOptions {
         (item) => item.make.toLowerCase() === make.toLocaleLowerCase()
       );
       if (reliability) {
+        const { rating, perYearCost } = reliability;
         return new ReliabilityResult(
           make,
-          Format.number(reliability.rating) + "/100",
-          Format.currency(reliability.perYearCost)
+          rating === undefined ? "Unknown" : Format.number(rating) + "/100",
+          perYearCost === undefined ? "Unknown" : Format.currency(perYearCost)
         );
       }
     }
@@ -110,7 +121,7 @@ export class CarOptions {
   }
 
   public async getCarData(year: number): Promise<string[][]> {
-    if (year < 1992) return [];
+    if (year < firstModelYear || year > lastModelYear) return [];
     if (CarOptions.carData.has(year)) {
       return CarOptions.carData.get(year)!;
     }
